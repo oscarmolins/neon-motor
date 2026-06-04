@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NEON MOTOR - Xtreme Edition</title>
+    <style>
+        body {
+            background-color: #050505; color: #e0e0e0; font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; margin: 0; overflow: hidden;
+            background-image: linear-gradient(rgba(0, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        #game-container { position: relative; border: 4px solid #333; border-radius: 8px; background: #000; }
+        canvas { display: block; background-color: rgba(0,0,0,1); }
+
+        h1.main-title {
+            font-size: 90px; margin: 0 0 30px 0; text-transform: uppercase;
+            letter-spacing: -2px; color: #eee; text-align: center;
+            text-shadow: 0 0 10px rgba(68, 153, 238, 0.3); font-weight: 900;
+        }
+        h1.main-title span { color: #4499ee; }
+
+        #notch {
+            position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+            background: #222; padding: 8px 30px; border-radius: 0 0 15px 15px;
+            display: flex; gap: 25px; font-weight: bold; z-index: 20; border: 1px solid #444; border-top: none;
+        }
+        .s1 { color: var(--p1-color, #4499ee); }
+        .s2 { color: #ee4466; }
+
+        #currency-display {
+            position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.8);
+            border: 1px solid #ffd700; color: #ffd700; padding: 10px 20px; font-weight: bold; border-radius: 5px; z-index: 30;
+        }
+
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: radial-gradient(circle, rgba(15,15,15,0.98) 0%, rgba(0,0,0,1) 100%); z-index: 10;
+            pointer-events: auto;
+        }
+
+        .menu-content { display: flex; gap: 40px; }
+        .menu-column { display: flex; flex-direction: column; gap: 15px; }
+
+        button {
+            background: #1a1a1a; color: #fff; border: 1px solid #333; padding: 14px 0;
+            font-size: 16px; font-weight: bold; cursor: pointer; width: 240px; border-radius: 4px; transition: 0.2s;
+            text-transform: uppercase;
+        }
+        button:hover { background: #252525; transform: translateY(-2px); }
+        .btn-blue { border-bottom: 4px solid #4499ee; }
+        .btn-red { border-bottom: 4px solid #ee4466; }
+        .btn-gray { border-bottom: 4px solid #555; }
+        .btn-green { border-bottom: 4px solid #39ff14; }
+        .btn-orange { border-bottom: 4px solid #ff5500; }
+        .btn-shop { border-bottom: 4px solid #ffd700; color: #ffd700; }
+        .btn-custom { border-bottom: 4px solid transparent; border-image: linear-gradient(to right, red, orange, yellow, green, cyan, blue, violet); border-image-slice: 1; }
+
+        #submenu-layer .menu-grid {
+            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 25px; padding: 20px;
+        }
+        .btn-mode { border-bottom: 4px solid #555; width: 180px; font-size: 13px; }
+
+        .hidden { display: none !important; pointer-events: none !important; }
+
+        #shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; max-height: 350px; overflow-y: auto; padding: 10px; }
+        .shop-item { background: #151515; border: 1px solid #333; padding: 10px; width: 180px; text-align: center; }
+        .shop-item.selected { border-color: #ffd700; }
+        
+        .item-preview { height: 20px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; background: #000; position: relative;}
+        .preview-line { height: 3px; width: 80%; border-radius: 1px; }
+
+        .shop-btn { margin-top: 8px; width: 100%; font-size: 11px; background: #333; border: none; color: white; padding: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="currency-display">CREDITS: <span id="credit-count">0</span></div>
+        <div id="notch" class="hidden">
+            <span class="s1">P1: <span id="p1-score">0</span></span>
+            <span class="s2">P2: <span id="p2-score">0</span></span>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        
+        <div id="menu-layer" class="overlay">
+            <h1 class="main-title">NEON<span>MOTOR</span></h1>
+            <div class="menu-content">
+                <div class="menu-column">
+                    <button class="btn-blue" onclick="openSubMenu('CPU')">1 PLAYER</button>
+                    <button class="btn-red" onclick="openSubMenu('PVP')">2 PLAYERS</button>
+                </div>
+                <div class="menu-column">
+                    <button class="btn-shop" onclick="openInterface('SHOP')">ITEM SHOP</button>
+                    <button class="btn-custom" onclick="openInterface('CUSTOM')">CUSTOM</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="submenu-layer" class="overlay hidden">
+            <h2 id="submenu-title" style="margin-bottom: 20px; color: #888; letter-spacing: 2px;">SELECT CHALLENGE</h2>
+            <div class="menu-grid">
+                <button class="btn-mode" onclick="handleModeSelection('NORMAL')">NORMAL</button>
+                <button class="btn-mode" onclick="handleModeSelection('NO_LIMITS')">NO LIMITS</button>
+                <button class="btn-mode" onclick="handleModeSelection('TIMELAPSE')">TIMELAPSE</button>
+                <button class="btn-mode" onclick="handleModeSelection('GHOST')">GHOST TRAIL</button>
+                <button class="btn-mode" onclick="handleModeSelection('SUDDEN')">FASTEST</button>
+                <button class="btn-mode" onclick="handleModeSelection('REVERSE')">REVERSE</button>
+                <button class="btn-mode" onclick="handleModeSelection('SHRINK')">DECREASING</button>
+                <button class="btn-mode" onclick="handleModeSelection('MINEFIELD')">MINEFIELD</button>
+            </div>
+            <button class="btn-gray" style="margin-top:20px; width:120px;" onclick="hideSubMenu()">BACK</button>
+        </div>
+
+        <div id="difficulty-layer" class="overlay hidden">
+            <h2 style="margin-bottom: 25px; color: #fff; letter-spacing: 4px;">DIFFICULTY</h2>
+            <div class="menu-column">
+                <button class="btn-green" onclick="startGameWithDiff('EASY')">EASY</button>
+                <button class="btn-blue" onclick="startGameWithDiff('NORMAL')">NORMAL</button>
+                <button class="btn-orange" onclick="startGameWithDiff('HARD')">HARD</button>
+            </div>
+            <button class="btn-gray" style="margin-top:30px; width:120px;" onclick="backToSubMenu()">BACK</button>
+        </div>
+
+        <div id="shop-layer" class="overlay hidden">
+            <h2 id="shop-title" style="color:#ffd700; letter-spacing:4px;">EQUIPMENT</h2>
+            <div id="shop-grid"></div>
+            <button class="btn-gray" style="margin-top:20px; width:150px;" onclick="closeInterface()">BACK</button>
+        </div>
+
+        <div id="pause-layer" class="overlay hidden">
+            <h2 style="font-size:45px; font-weight:bold; letter-spacing:6px; color:#fff; margin-bottom:30px;">PAUSED</h2>
+            <div class="menu-column">
+                <button class="btn-blue" onclick="resumeGame()">RESUME</button>
+                <button class="btn-gray" onclick="showMenuFromPause()">MAIN MENU</button>
+            </div>
+        </div>
+
+        <div id="status-layer" class="overlay hidden">
+            <div id="status-text" style="font-size:40px; font-weight:bold; letter-spacing:2px; text-transform:uppercase;">ROUND OVER</div>
+            <div id="match-controls" class="hidden" style="margin-top:30px; display:flex; gap:20px;">
+                <button class="btn-blue" style="width:180px;" onclick="rematch()">REMATCH</button>
+                <button class="btn-gray" style="width:180px;" onclick="showMenu()">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const gridSize = 10, cols = canvas.width / gridSize, rows = canvas.height / gridSize;
+
+    let credits = parseInt(localStorage.getItem('neonCredits')) || 0;
+    const defaultInventory = [
+        { id: 'classic_cyan', name: 'CYAN CLASSIC', type: 'classic', color: '#4499ee', glow: 15, price: 0, owned: true, selected: true },
+        { id: 'toxic_flicker', name: 'TOXIC FLICKER', type: 'flicker', color: '#39ff14', glow: 15, price: 50, owned: false, selected: false },
+        { id: 'white_binary', name: 'BINARY WHITE', type: 'line', color: '#ffffff', contour: '#00ffff', glow: 10, price: 100, owned: false, selected: false },
+        { id: 'deep_purple', name: 'DEEP PULSAR', type: 'pulsar', color: '#9d00ff', glow: 20, price: 150, owned: false, selected: false },
+        { id: 'nova_orange', name: 'NOVA ORANGE', type: 'classic', color: '#ff5500', glow: 30, price: 200, owned: false, selected: false },
+        { id: 'ghost_stardust', name: 'GOLD STARDUST', type: 'glitter', color: '#ffd700', glow: 15, price: 350, owned: false, selected: false }
+    ];
+    let inventory = JSON.parse(localStorage.getItem('neonInventory')) || defaultInventory;
+
+    let gameRunning = false, gameMode = 'NORMAL', playType = 'CPU', frameCount = 0, speedModifier = 4;
+    let isPaused = false;
+    let difficultyLevel = 'NORMAL';
+    let grid = [], scoreP1 = 0, scoreP2 = 0, p1History = [], p2History = []; 
+    let shrinkLevel = 0; 
+    let p1 = { x: 0, y: 0, dx: 1, dy: 0, nextDx: 1, nextDy: 0, dead: false, skin: null, inverted: false, trailTimestamps: [] };
+    let p2 = { x: 0, y: 0, dx: -1, dy: 0, nextDx: -1, nextDy: 0, dead: false, color: '#ee4466', trailTimestamps: [] };
+
+    document.getElementById('credit-count').innerText = credits;
+    updateP1Skin();
+
+    function updateP1Skin() {
+        p1.skin = inventory.find(i => i.selected) || inventory[0];
+        document.documentElement.style.setProperty('--p1-color', p1.skin.color);
+    }
+
+    function save() {
+        localStorage.setItem('neonCredits', credits);
+        localStorage.setItem('neonInventory', JSON.stringify(inventory));
+        document.getElementById('credit-count').innerText = credits;
+    }
+
+    // --- MANEJO DE MENÚS ---
+    function openSubMenu(type) {
+        playType = type;
+        document.getElementById('menu-layer').classList.add('hidden');
+        document.getElementById('submenu-layer').classList.remove('hidden');
+        document.getElementById('submenu-title').innerText = type === 'CPU' ? '1 PLAYER CHALLENGE' : '2 PLAYERS CHALLENGE';
+    }
+
+    function hideSubMenu() {
+        document.getElementById('menu-layer').classList.remove('hidden');
+        document.getElementById('submenu-layer').classList.add('hidden');
+    }
+
+    function handleModeSelection(mode) {
+        gameMode = mode;
+        if (playType === 'CPU') {
+            document.getElementById('submenu-layer').classList.add('hidden');
+            document.getElementById('difficulty-layer').classList.remove('hidden');
+        } else {
+            startGame('PVP', mode, 'NORMAL');
+        }
+    }
+
+    function backToSubMenu() {
+        document.getElementById('difficulty-layer').classList.add('hidden');
+        document.getElementById('submenu-layer').classList.remove('hidden');
+    }
+
+    function startGameWithDiff(diff) {
+        difficultyLevel = diff;
+        startGame('CPU', gameMode, diff);
+    }
+
+    function openInterface(t) { document.getElementById('menu-layer').classList.add('hidden'); document.getElementById('shop-layer').classList.remove('hidden'); document.getElementById('shop-title').innerText = t === 'SHOP' ? 'ITEM SHOP' : 'MY GARAGE'; renderGrid(t); }
+    function closeInterface() { document.getElementById('shop-layer').classList.add('hidden'); document.getElementById('menu-layer').classList.remove('hidden'); }
+
+    function renderGrid(f) {
+        const g = document.getElementById('shop-grid'); g.innerHTML = '';
+        inventory.forEach(item => {
+            if (f === 'CUSTOM' && !item.owned) return;
+            const el = document.createElement('div'); el.className = `shop-item ${item.selected ? 'selected' : ''}`;
+            let pColor = item.color, pGlow = item.glow;
+            let style = `background:${pColor}; box-shadow: 0 0 ${pGlow}px ${pColor};`;
+            if(item.type === 'line') style = `background:${item.contour}; border: 1px solid ${pColor};`;
+            el.innerHTML = `<div class="item-preview"><div class="preview-line" style="${style}"></div></div><div style="font-size:10px">${item.name}</div>
+                <button class="shop-btn" onclick="${item.owned ? `equip('${item.id}','${f}')` : `buy('${item.id}','${f}')`}">${item.selected ? 'EQUIPPED' : (item.owned ? 'EQUIP' : 'BUY ' + item.price)}</button>`;
+            g.appendChild(el);
+        });
+    }
+
+    function buy(id, f) { const i = inventory.find(x => x.id === id); if (credits >= i.price) { credits -= i.price; i.owned = true; save(); renderGrid(f); } }
+    function equip(id, f) { inventory.forEach(x => x.selected = false); inventory.find(x => x.id === id).selected = true; updateP1Skin(); save(); renderGrid(f); }
+
+    function startGame(type, mode, diff) {
+        playType = type; gameMode = mode; difficultyLevel = diff;
+        scoreP1 = 0; scoreP2 = 0;
+        isPaused = false;
+        document.getElementById('menu-layer').classList.add('hidden');
+        document.getElementById('submenu-layer').classList.add('hidden');
+        document.getElementById('difficulty-layer').classList.add('hidden');
+        document.getElementById('currency-display').classList.add('hidden');
+        document.getElementById('notch').classList.remove('hidden');
+        startRound();
+    }
+
+    function rematch() {
+        scoreP1 = 0; scoreP2 = 0;
+        document.getElementById('p1-score').innerText = 0;
+        document.getElementById('p2-score').innerText = 0;
+        document.getElementById('status-layer').classList.add('hidden');
+        document.getElementById('match-controls').classList.add('hidden');
+        isPaused = false;
+        startRound();
+    }
+
+    function showMenu() {
+        gameRunning = false; 
+        isPaused = false;
+        document.getElementById('status-layer').classList.add('hidden');
+        document.getElementById('match-controls').classList.add('hidden');
+        document.getElementById('pause-layer').classList.add('hidden');
+        document.getElementById('notch').classList.add('hidden'); 
+        document.getElementById('menu-layer').classList.remove('hidden');
+        document.getElementById('currency-display').classList.remove('hidden');
+    }
+
+    // --- FUNCIONES DE PAUSA ---
+    function togglePause() {
+        if (!gameRunning && !isPaused) return; // No pausar si no se está jugando una ronda activa
+        
+        if (!isPaused) {
+            gameRunning = false;
+            isPaused = true;
+            document.getElementById('pause-layer').classList.remove('hidden');
+        } else {
+            resumeGame();
+        }
+    }
+
+    function resumeGame() {
+        isPaused = false;
+        gameRunning = true;
+        document.getElementById('pause-layer').classList.add('hidden');
+        requestAnimationFrame(gameLoop);
+    }
+
+    function showMenuFromPause() {
+        showMenu();
+    }
+
+    function startRound() {
+        grid = Array.from({ length: rows }, () => new Array(cols).fill(0));
+        p1.inverted = false; shrinkLevel = 0;
+        p1History = []; p2History = []; p1.trailTimestamps = []; p2.trailTimestamps = []; 
+        p1.x = 10; p1.y = Math.floor(rows/2); p1.dx = 1; p1.dy = 0; p1.nextDx = 1; p1.nextDy = 0; p1.dead = false;
+        p2.x = cols-11; p2.y = Math.floor(rows/2); p2.dx = -1; p2.dy = 0; p2.nextDx = -1; p2.nextDy = 0; p2.dead = false;
+        p1History.push({x: p1.x, y: p1.y}); p2History.push({x: p2.x, y: p2.y});
+        
+        speedModifier = gameMode === 'SUDDEN' ? 1 : (difficultyLevel === 'HARD' ? 3 : 4);
+        
+        if (gameMode === 'MINEFIELD') {
+            for(let i=0; i<30; i++) grid[Math.floor(Math.random()*rows)][Math.floor(Math.random()*cols)] = 3;
+        }
+        gameRunning = true; requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop() {
+        if (!gameRunning) return;
+        requestAnimationFrame(gameLoop);
+        if (gameMode === 'TIMELAPSE' && Math.random() < 0.01) speedModifier = Math.floor(Math.random()*5)+2;
+        if (gameMode === 'REVERSE' && Math.random() < 0.005) p1.inverted = !p1.inverted;
+        if (gameMode === 'SHRINK' && frameCount % 60 === 0 && shrinkLevel < rows/2 - 2) shrinkLevel += 0.05;
+        if (++frameCount < speedModifier) return;
+        frameCount = 0; update(); draw();
+    }
+
+    function update() {
+        if (playType === 'CPU') runCPU();
+        [p1, p2].forEach((p, idx) => {
+            p.dx = p.nextDx; p.dy = p.nextDy;
+            p.x += p.dx; p.y += p.dy;
+            if(idx === 0) p1History.push({x: p.x, y: p.y}); else p2History.push({x: p.x, y: p.y});
+            if (gameMode === 'NO_LIMITS') {
+                if (p.x < 0) p.x = cols-1; else if (p.x >= cols) p.x = 0;
+                if (p.y < 0) p.y = rows-1; else if (p.y >= rows) p.y = 0;
+            } else {
+                let s = Math.floor(shrinkLevel);
+                if (p.x < s || p.x >= cols - s || p.y < s || p.y >= rows - s) p.dead = true;
+            }
+            if (!p.dead && grid[p.y][p.x] !== 0) p.dead = true;
+            if (!p.dead) {
+                grid[p.y][p.x] = idx + 1;
+                if (gameMode === 'GHOST') p.trailTimestamps.push({x: p.x, y: p.y, time: Date.now()});
+            }
+        });
+
+        if (gameMode === 'GHOST') {
+            const now = Date.now();
+            [p1, p2].forEach((p, idx) => {
+                p.trailTimestamps = p.trailTimestamps.filter(t => {
+                    if (now - t.time > 5000) {
+                        grid[t.y][t.x] = 0;
+                        if (idx === 0) p1History = p1History.filter(h => h.x !== t.x || h.y !== t.y);
+                        else p2History = p2History.filter(h => h.x !== t.x || h.y !== t.y);
+                        return false;
+                    }
+                    return true;
+                });
+            });
+        }
+        if (p1.dead || p2.dead) handleEnd();
+    }
+
+    function handleEnd() {
+        gameRunning = false;
+        if (!p1.dead && p2.dead) { scoreP1++; credits += (difficultyLevel === 'HARD' ? 10 : 3); save(); } else if (p1.dead && !p2.dead) { scoreP2++; }
+        document.getElementById('p1-score').innerText = scoreP1;
+        document.getElementById('p2-score').innerText = scoreP2;
+        const statusText = document.getElementById('status-text');
+        const statusLayer = document.getElementById('status-layer');
+        if (scoreP1 >= 5 || scoreP2 >= 5) {
+            statusText.innerText = scoreP1 >= 5 ? "PLAYER 1 WINS" : "PLAYER 2 WINS";
+            statusText.style.color = scoreP1 >= 5 ? p1.skin.color : p2.color;
+            document.getElementById('match-controls').classList.remove('hidden');
+            document.getElementById('match-controls').style.display = 'flex';
+            statusLayer.classList.remove('hidden');
+        } else {
+            statusText.innerText = "ROUND OVER";
+            statusText.style.color = "#fff";
+            statusLayer.classList.remove('hidden');
+            setTimeout(() => { if (!gameRunning && !isPaused && scoreP1 < 5 && scoreP2 < 5) { statusLayer.classList.add('hidden'); startRound(); } }, 1000);
+        }
+    }
+
+    function runCPU() {
+        const check = (nx, ny) => {
+            let s = Math.floor(shrinkLevel);
+            if (gameMode === 'NO_LIMITS') { if(nx<0) nx=cols-1; if(nx>=cols) nx=0; if(ny<0) ny=rows-1; if(ny>=rows) ny=0; }
+            else if (nx < s || nx >= cols - s || ny < s || ny >= rows - s) return false;
+            return grid[ny][nx] === 0;
+        };
+
+        if (difficultyLevel === 'EASY' && Math.random() < 0.15) return;
+
+        let nextX = p2.x + p2.dx, nextY = p2.y + p2.dy;
+        if (!check(nextX, nextY)) {
+            const moves = [{x:0,y:1},{x:0,y:-1},{x:1,y:0},{x:-1,y:0}];
+            let safeMoves = moves.filter(m => check(p2.x + m.x, p2.y + m.y));
+            
+            if (difficultyLevel === 'HARD' && safeMoves.length > 1) {
+                safeMoves.sort((a, b) => {
+                    const distA = countFreeSpace(p2.x + a.x, p2.y + a.y, a.x, a.y);
+                    const distB = countFreeSpace(p2.x + b.x, p2.y + b.y, b.x, b.y);
+                    return distB - distA;
+                });
+            }
+            
+            if (safeMoves.length) { p2.nextDx = safeMoves[0].x; p2.nextDy = safeMoves[0].y; }
+        }
+    }
+
+    function countFreeSpace(x, y, dx, dy) {
+        let count = 0;
+        for(let i=1; i<10; i++) {
+            if(x + dx*i < 0 || x + dx*i >= cols || y + dy*i < 0 || y + dy*i >= rows || grid[y+dy*i][x+dx*i] !== 0) break;
+            count++;
+        }
+        return count;
+    }
+
+    function drawGlowingTrail(history, skin) {
+        if (history.length < 1) return;
+        ctx.save();
+        ctx.strokeStyle = skin.color; ctx.shadowColor = skin.color; ctx.shadowBlur = skin.glow;
+        ctx.lineWidth = 3; ctx.lineCap = 'square';
+        if(skin.type === 'flicker' && Math.random() < 0.1) ctx.shadowBlur = 0;
+        if(skin.type === 'pulsar') ctx.shadowBlur = skin.glow + Math.sin(Date.now()/200)*10;
+        ctx.beginPath(); ctx.moveTo(history[0].x * 10 + 5, history[0].y * 10 + 5); 
+        for (let i = 1; i < history.length; i++) {
+            if (Math.abs(history[i].x - history[i-1].x) > 1 || Math.abs(history[i].y - history[i-1].y) > 1) {
+                ctx.stroke(); ctx.beginPath(); ctx.moveTo(history[i].x * 10 + 5, history[i].y * 10 + 5); continue;
+            }
+            ctx.lineTo(history[i].x * 10 + 5, history[i].y * 10 + 5);
+        }
+        ctx.stroke();
+        if(skin.type === 'line') {
+            ctx.shadowBlur = skin.glow/2; ctx.strokeStyle = skin.contour; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(history[0].x * 10 + 5, history[0].y * 10 + 5);
+            for (let i = 1; i < history.length; i++) {
+                if (Math.abs(history[i].x - history[i-1].x) > 1 || Math.abs(history[i].y - history[i-1].y) > 1) {
+                    ctx.stroke(); ctx.beginPath(); ctx.moveTo(history[i].x * 10 + 5, history[i].y * 10 + 5); continue;
+                }
+                ctx.lineTo(history[i].x * 10 + 5, history[i].y * 10 + 5);
+            }
+            ctx.stroke(); 
+        }
+        if(skin.type === 'glitter' && Math.random() > 0.6) {
+            let last = history[history.length-1];
+            if(last) { ctx.fillStyle = "white"; ctx.fillRect(last.x*10 + Math.random()*10, last.y*10 + Math.random()*10, 2, 2); }
+        }
+        ctx.restore();
+    }
+
+    function drawGrid() {
+        ctx.save(); ctx.strokeStyle = "rgba(255, 255, 255, 0.12)"; ctx.lineWidth = 1;
+        for (let c = 0; c <= cols; c++) { ctx.beginPath(); ctx.moveTo(c * 10, 0); ctx.lineTo(c * 10, canvas.height); ctx.stroke(); }
+        for (let r = 0; r <= rows; r++) { ctx.beginPath(); ctx.moveTo(0, r * 10); ctx.lineTo(canvas.width, r * 10); ctx.stroke(); }
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        drawGrid();
+        if (gameMode === 'SHRINK') {
+            let s = Math.floor(shrinkLevel) * 10;
+            ctx.strokeStyle = "rgba(255, 0, 0, 0.3)"; ctx.lineWidth = 2;
+            ctx.strokeRect(s, s, canvas.width - s*2, canvas.height - s*2);
+        }
+        for(let r=0; r<rows; r++) { for(let c=0; c<cols; c++) { if (grid[r][c] === 3) { ctx.fillStyle = '#444'; ctx.fillRect(c*10, r*10, 9, 9); } } }
+        drawGlowingTrail(p1History, p1.skin);
+        drawGlowingTrail(p2History, { type: 'classic', color: p2.color, glow: 15 });
+        ctx.fillStyle = "white";
+        let lp1 = p1History[p1History.length-1], lp2 = p2History[p2History.length-1];
+        if(lp1) ctx.fillRect(lp1.x*10+2, lp1.y*10+2, 6, 6);
+        if(lp2) ctx.fillRect(lp2.x*10+2, lp2.y*10+2, 6, 6);
+    }
+
+    window.onkeydown = (e) => {
+        let k = e.key.toLowerCase();
+        
+        // Control de menú de pausa con Escape
+        if (e.key === 'Escape') {
+            togglePause();
+            return;
+        }
+
+        // Si está pausado, bloquear las teclas de movimiento
+        if (isPaused) return;
+
+        if (playType === 'PVP') {
+            let p2M = null;
+            if (k === 'arrowup') p2M = {x:0, y:-1}; if (k === 'arrowdown') p2M = {x:0, y:1};
+            if (k === 'arrowleft') p2M = {x:-1, y:0}; if (k === 'arrowright') p2M = {x:1, y:0};
+            if (p2M) { if (p2M.x !== -p2.dx) p2.nextDx = p2M.x; if (p2M.y !== -p2.dy) p2.nextDy = p2M.y; return; }
+        }
+        let p1M = null;
+        if (k === 'w') p1M = {x:0, y:-1}; if (k === 's') p1M = {x:0, y:1};
+        if (k === 'a') p1M = {x:-1, y:0}; if (k === 'd') p1M = {x:1, y:0};
+        if (playType !== 'PVP') {
+            if (k === 'arrowup') p1M = {x:0, y:-1}; if (k === 'arrowdown') p1M = {x:0, y:1};
+            if (k === 'arrowleft') p1M = {x:-1, y:0}; if (k === 'arrowright') p1M = {x:1, y:0};
+        }
+        if (p1M) {
+            if (p1.inverted) { p1M.x *= -1; p1M.y *= -1; }
+            if (p1M.x !== -p1.dx) p1.nextDx = p1M.x; if (p1M.y !== -p1.dy) p1.nextDy = p1M.y;
+        }
+    };
+</script>
+</body>
+</html>
